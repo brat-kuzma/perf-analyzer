@@ -1,0 +1,59 @@
+### ===  Performance Analyzer — VS Code REST Client  ===
+
+@baseUrl = http://localhost:8000
+
+### -------------------------------------------------------
+### Health check
+### -------------------------------------------------------
+GET {{baseUrl}}/health
+Content-Type: application/json
+
+### -------------------------------------------------------
+### Version
+### -------------------------------------------------------
+GET {{baseUrl}}/version
+Content-Type: application/json
+
+### -------------------------------------------------------
+### Minimal analysis — only GC logs
+### -------------------------------------------------------
+POST {{baseUrl}}/analyze
+Content-Type: application/json
+
+{
+  "gc_logs": [
+    "[0.500s] GC(0) Pause Young (Normal) 120M->60M(512M) 12.5ms\n[1.200s] GC(1) Pause Young (Normal) 140M->70M(512M) 14.0ms\n[5.000s] GC(2) Pause Full (Ergonomics) 400M->350M(512M) 1200.0ms\n[8.000s] GC(3) Pause Full (Ergonomics) 420M->380M(512M) 1500.0ms\n[11.00s] GC(4) Pause Full (Ergonomics) 440M->400M(512M) 1800.0ms\n[14.00s] GC(5) Pause Full (Ergonomics) 450M->420M(512M) 2100.0ms\n[17.00s] GC(6) Pause Full (Ergonomics) 460M->440M(512M) 2500.0ms\n[20.00s] GC(7) Pause Full (Ergonomics) 470M->460M(512M) 2800.0ms"
+  ],
+  "metadata": {
+    "service_name": "payment-service",
+    "test_profile": "peak_load_500rps"
+  }
+}
+
+### -------------------------------------------------------
+### Full analysis — GC logs + k8s logs + thread dump + app logs
+### -------------------------------------------------------
+POST {{baseUrl}}/analyze
+Content-Type: application/json
+
+{
+  "gc_logs": [
+    "[0.500s] GC(0) Pause Young (Normal) 120M->60M(512M) 12.5ms\n[5.000s] GC(1) Pause Full (Ergonomics) 400M->350M(512M) 1200.0ms\n[8.000s] GC(2) Pause Full (Ergonomics) 420M->380M(512M) 1500.0ms\n[11.00s] GC(3) Pause Full (Ergonomics) 440M->400M(512M) 1800.0ms\n[14.00s] GC(4) Pause Full (Ergonomics) 450M->420M(512M) 2100.0ms\n[17.00s] GC(5) Pause Full (Ergonomics) 460M->440M(512M) 2500.0ms\n[20.00s] GC(6) Pause Full (Ergonomics) 470M->460M(512M) 2800.0ms"
+  ],
+  "k8s_logs": [
+    "2025-06-01T10:00:01Z ERROR OOMKilled container payment-app\n2025-06-01T10:05:00Z WARN CrashLoopBackOff pod/payment-app-7d8f\n2025-06-01T10:05:30Z ERROR container payment-app restarted\n2025-06-01T10:06:00Z ERROR OOMKilled container payment-app\n2025-06-01T10:10:00Z ERROR timeout calling downstream-service"
+  ],
+  "thread_dumps": [
+    "\"http-nio-8080-exec-1\" prio=5 os_prio=0 tid=0x00007f1234 BLOCKED\n\tat com.example.Service.process(Service.java:42)\n\t- waiting to lock <0x00000007abc> (a java.util.HashMap)\n\"http-nio-8080-exec-2\" prio=5 os_prio=0 tid=0x00007f1235 BLOCKED\n\tat com.example.Service.process(Service.java:42)\n\t- waiting to lock <0x00000007abc> (a java.util.HashMap)\n\"http-nio-8080-exec-3\" prio=5 os_prio=0 tid=0x00007f1236 RUNNABLE\n\tat com.example.Service.compute(Service.java:100)\n\"http-nio-8080-exec-4\" prio=5 os_prio=0 tid=0x00007f1237 WAITING\n\tat java.lang.Object.wait(Object.java)\n\"http-nio-8080-exec-5\" prio=5 os_prio=0 tid=0x00007f1238 TIMED_WAITING\n\tat java.lang.Thread.sleep(Thread.java)"
+  ],
+  "app_logs": [
+    "2025-06-01 10:00:00 ERROR com.example.PaymentService - java.lang.OutOfMemoryError: Java heap space\n2025-06-01 10:00:01 ERROR com.example.PaymentService - java.lang.OutOfMemoryError: Java heap space\n2025-06-01 10:00:02 WARN com.example.PaymentService - slow query took 3200 ms\n2025-06-01 10:00:03 ERROR com.example.DbPool - ConnectionPoolExhausted: no available connections\n2025-06-01 10:00:04 ERROR com.example.DbPool - ConnectionPoolExhausted: no available connections\n2025-06-01 10:00:05 INFO com.example.HealthCheck - status OK"
+  ],
+  "metadata": {
+    "service_name": "payment-service",
+    "version": "2.4.1",
+    "test_profile": "peak_load_500rps",
+    "duration_minutes": 30,
+    "vusers": 500
+  }
+}
